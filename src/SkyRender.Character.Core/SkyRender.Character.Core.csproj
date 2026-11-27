@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SkyRender.Character</RootNamespace>
+    <AssemblyName>SkyRender.Character.Core</AssemblyName>
+    <PackageId>SkyRender.Character.Core</PackageId>
+    <Product>SkyRender.Character.Core</Product>
+    <Description>Portable data contracts of the SkyRender character tier (resolved NPC mesh paths, mesh and texture overrides, body replacement); no WPF.</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

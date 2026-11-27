@@ -8,6 +8,7 @@
          platform version so the real Windows asset resolves. A net10 host consumes this net8 lib fine. -->
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>SkyRender.Character</RootNamespace>
     <AssemblyName>SkyRender.Character</AssemblyName>
     <PackageId>SkyRender.Character</PackageId>
@@ -18,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SkyRender\SkyRender.csproj" />
+    <ProjectReference Include="..\SkyRender.Character.Core\SkyRender.Character.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

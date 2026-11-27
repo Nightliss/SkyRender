@@ -1,5 +1,7 @@
 # SkyRender
 
+> Unofficial fork of [Synthesis-Collective/SkyRender](https://github.com/Synthesis-Collective/SkyRender) (GPL-3.0, credit to the original authors) that splits the portable data contracts out into `SkyRender.Character.Core`.
+
 OpenGL rendering for Skyrim NIF scenes, in two packages:
 
 - **SkyRender** (`net8.0`): NIF parsing, Bethesda materials and shaders, DDS textures (decoded or
