@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SkyRender.Avalonia</RootNamespace>
+    <AssemblyName>SkyRender.Avalonia</AssemblyName>
+    <PackageId>SkyRender.Avalonia</PackageId>
+    <Product>SkyRender.Avalonia</Product>
+    <Description>Avalonia view host for SkyRender: an OpenGL control that draws a SkyRender scene with orbit, pan and zoom input.</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SkyRender\SkyRender.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+  </ItemGroup>
+
+</Project>
