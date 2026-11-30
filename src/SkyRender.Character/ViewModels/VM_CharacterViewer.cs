@@ -2578,7 +2578,6 @@ public partial class VM_CharacterViewer : ViewerVm
             InstallOneShape(install, install.Pending.Dequeue());
             install.Installed++;
 
-            if (GlInstallBudgetMs <= 0) break; // strict one-shape-per-tick mode
             double elapsedMs = (Stopwatch.GetTimestamp() - frameStart) * 1000.0
                                / Stopwatch.Frequency;
             if (elapsedMs >= GlInstallBudgetMs) break;
@@ -2935,7 +2934,6 @@ public partial class VM_CharacterViewer : ViewerVm
     /// <param name="ct">Cancels the resolve / parse / decode work.</param>
     public async Task PrewarmIdentityAsync(NpcIdentity identity, CancellationToken ct = default)
     {
-        if (identity == null) return;
         // Already the committed scene: every asset it needs is resident, so there is nothing to
         // warm and the work would be pure waste.
         if (identity.CacheKey == _currentLoadedIdentityKey) return;
@@ -5029,11 +5027,12 @@ public partial class VM_CharacterViewer : ViewerVm
         // rule CharacterPreviewCache.PrewarmNpc uses so the keys line up.
         ct.ThrowIfCancellationRequested();
         LoadedNif? skeletonNif = null;
-        string? skelDiskPath = !string.IsNullOrWhiteSpace(meshPaths.SkeletonPath)
-            ? _assetResolver.ResolveAssetPath(meshPaths.SkeletonPath)
+        string? skelGamePath = meshPaths.SkeletonPath;
+        string? skelDiskPath = !string.IsNullOrWhiteSpace(skelGamePath)
+            ? _assetResolver.ResolveAssetPath(skelGamePath)
             : null;
-        if (!string.IsNullOrWhiteSpace(meshPaths.SkeletonPath) && skelDiskPath == null)
-            _missingMeshPaths.Add(meshPaths.SkeletonPath);
+        if (!string.IsNullOrWhiteSpace(skelGamePath) && skelDiskPath == null)
+            _missingMeshPaths.Add(skelGamePath);
 
         bool skeletonLoadAttempted = false;
         // Memoized lazy loader handed to BuildFromFile; invoked only on a real parse.
@@ -5044,7 +5043,7 @@ public partial class VM_CharacterViewer : ViewerVm
             if (skelDiskPath != null)
             {
                 skeletonNif = NifFileLoader.TryLoad(skelDiskPath, _assetResolver);
-                if (skeletonNif == null) _missingMeshPaths.Add(meshPaths.SkeletonPath);
+                if (skeletonNif == null && skelGamePath != null) _missingMeshPaths.Add(skelGamePath);
             }
             return skeletonNif;
         }

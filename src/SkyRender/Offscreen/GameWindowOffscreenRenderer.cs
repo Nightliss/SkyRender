@@ -284,6 +284,7 @@ public sealed class GameWindowOffscreenRenderer : IOffscreenRenderer
             // Context is current on this thread now — safe to create the shared
             // texture cache (it queries VRAM + will own GL handles on this context).
             _residentTextures = new ResidentTextureCache(_logger, logGate: _logGate);
+            _logger?.LogMessage($"[OffscreenRenderer] OpenGL {GL.GetString(StringName.Version)} on {GL.GetString(StringName.Renderer)} ({GL.GetString(StringName.Vendor)})");
         }
         catch (Exception ex)
         {

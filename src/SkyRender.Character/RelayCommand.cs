@@ -7,10 +7,10 @@ namespace SkyRender.Character;
 /// <see cref="CommandManager"/>). Internal: hosts use their own command types.</summary>
 internal class RelayCommand : ICommand
 {
-    private readonly Predicate<object> _canExecute;
-    private readonly Action<object> _execute;
+    private readonly Predicate<object?> _canExecute;
+    private readonly Action<object?> _execute;
 
-    public RelayCommand(Predicate<object> canExecute, Action<object> execute)
+    public RelayCommand(Predicate<object?> canExecute, Action<object?> execute)
     {
         _canExecute = canExecute;
         _execute = execute;
@@ -20,12 +20,12 @@ internal class RelayCommand : ICommand
 
     public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 
-    public bool CanExecute(object parameter)
+    public bool CanExecute(object? parameter)
     {
         return _canExecute(parameter);
     }
 
-    public void Execute(object parameter)
+    public void Execute(object? parameter)
     {
         _execute(parameter);
     }
