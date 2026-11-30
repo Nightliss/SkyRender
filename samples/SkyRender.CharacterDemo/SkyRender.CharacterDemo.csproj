@@ -14,6 +14,7 @@
   <ItemGroup>
     <!-- The character tier (VM_CharacterViewer, the NPC data types); it brings SkyRender in. -->
     <ProjectReference Include="..\..\src\SkyRender.Character\SkyRender.Character.csproj" />
+    <ProjectReference Include="..\..\src\SkyRender.Character.Wpf\SkyRender.Character.Wpf.csproj" />
     <!-- Hosts SkyRender's GL output in WPF. Same version SkyRender.Character uses. -->
     <PackageReference Include="OpenTK.GLWpfControl" Version="4.3.3" />
     <!-- The load order, the plugins' records and the BSA archives. The version the other samples

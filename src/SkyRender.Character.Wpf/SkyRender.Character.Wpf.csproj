@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WPF pieces for SkyRender.Character: the lighting and render panels, their converters and the
+       WPF implementation of ICharacterViewerDialogs. -->
+  <PropertyGroup>
+    <!-- ReactiveUI.WPF 23.x ships its WPF asset only for net*-windows10.0.19041; a plain net8.0-windows falls back to the .NET Framework build. -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>SkyRender.Character</RootNamespace>
+    <AssemblyName>SkyRender.Character.Wpf</AssemblyName>
+    <PackageId>SkyRender.Character.Wpf</PackageId>
+    <Product>SkyRender.Character.Wpf</Product>
+    <Description>WPF panels and dialogs for SkyRender.Character's viewer view model.</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SkyRender.Character\SkyRender.Character.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Extended.Wpf.Toolkit" Version="5.1.2" />
+    <PackageReference Include="ReactiveUI.WPF" Version="23.2.28" />
+  </ItemGroup>
+
+</Project>

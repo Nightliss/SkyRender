@@ -121,7 +121,7 @@ public partial class MainWindow : Window
                 new LoadOrderBsaProvider(game.DataFolder, game.Mods.Select(m => m.ModKey)), _logGate, _log,
                 extractionDirectory: Path.Combine(Path.GetTempPath(), "SkyRender.CharacterDemo", "extracted"));
             var previewCache = new CharacterPreviewCache(_resolver, assetResolver, _log, _logGate, _settings);
-            _viewer = new VM_CharacterViewer(assetResolver, _settings, previewCache, _logGate, _log, new UiThreadMarshaller());
+            _viewer = new VM_CharacterViewer(assetResolver, _settings, previewCache, _logGate, _log, new UiThreadMarshaller(), new WpfCharacterViewerDialogs());
             _viewer.SceneCommitted += Viewer_SceneCommitted;
             _viewer.MeshOverridesApplied += Viewer_MeshOverridesApplied;
             _current = null;

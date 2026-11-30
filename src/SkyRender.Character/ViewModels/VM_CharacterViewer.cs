@@ -14,10 +14,8 @@ using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 using System.Windows.Input;
 using ReactiveUI;
-using MediaColor = System.Windows.Media.Color;
 
 namespace SkyRender.Character;
 
@@ -256,7 +254,7 @@ public partial class VM_CharacterViewer : ViewerVm
 
     /// <summary>Stopwatch started at LoadNpcAsync entry and threaded through to
     /// ProcessPendingScene so the GL-upload checkpoint can report elapsed-from-initiation.
-    /// Set under Application.Current.Dispatcher when the scene is queued; consumed
+    /// Set when the scene is queued; consumed
     /// (and cleared) on the render thread when the scene is installed.</summary>
     private System.Diagnostics.Stopwatch? _pendingLoadStopwatch;
 
@@ -761,13 +759,16 @@ public partial class VM_CharacterViewer : ViewerVm
     /// </summary>
     public bool AllowLoadOrderFallback { get; set; } = false;
 
+    private readonly ICharacterViewerDialogs _dialogs;
+
     public VM_CharacterViewer(
         GameAssetResolver assetResolver,
         ICharacterViewerSettings generalSettings,
         CharacterPreviewCache previewCache,
         RenderLogGate logGate,
         IRenderLogger logger,
-        IRenderThreadMarshaller? renderThread = null)
+        IRenderThreadMarshaller? renderThread = null,
+        ICharacterViewerDialogs? dialogs = null)
     {
         _logGate = logGate;
         _previewCache = previewCache;
@@ -779,6 +780,9 @@ public partial class VM_CharacterViewer : ViewerVm
         _generalSettings = generalSettings;
         _logger = logger;
         _renderThread = renderThread ?? new InlineRenderThreadMarshaller();
+        _dialogs = dialogs ?? new NoCharacterViewerDialogs();
+        if (dialogs == null)
+            _logger.LogMessage("CharacterViewer: no ICharacterViewerDialogs supplied; dialogs unavailable, save/delete of lighting layouts and colour schemes is disabled");
 
         // Forward the renderer's one-shot GL-state dump (FRAMEBUFFER_SRGB,
         // viewport, color-attachment encoding, ...) to the same logger pipeline
@@ -894,7 +898,7 @@ public partial class VM_CharacterViewer : ViewerVm
     private BodyReplacement? _sceneBodyReplacement;
 
     /// <summary>Viewport background color, bound to XAML.</summary>
-    public MediaColor BackgroundColor { get; set; } = MediaColor.FromRgb(105, 105, 105);
+    public RgbColor BackgroundColor { get; set; } = new RgbColor(105, 105, 105);
 
     // ═══════════════════════════════════════════════════════════════════════
     //  LIGHTING CONTROLS
@@ -927,19 +931,19 @@ public partial class VM_CharacterViewer : ViewerVm
     public double KeyLightIntensity   { get; set; } = LightingPresets.DefaultLayout.KeyIntensity;
     public double KeyLightAzimuth     { get; set; } = LightingPresets.DefaultLayout.KeyAzimuth;
     public double KeyLightElevation   { get; set; } = LightingPresets.DefaultLayout.KeyElevation;
-    public MediaColor KeyLightColor   { get; set; } = MediaColor.FromRgb(255, 245, 224); // warm key
+    public RgbColor KeyLightColor     { get; set; } = new RgbColor(255, 245, 224); // warm key
     public bool KeyLightEnabled       { get; set; } = true;
 
     public double FillLightIntensity  { get; set; } = LightingPresets.DefaultLayout.FillIntensity;
     public double FillLightAzimuth    { get; set; } = LightingPresets.DefaultLayout.FillAzimuth;
     public double FillLightElevation  { get; set; } = LightingPresets.DefaultLayout.FillElevation;
-    public MediaColor FillLightColor  { get; set; } = MediaColor.FromRgb(230, 237, 255);
+    public RgbColor FillLightColor    { get; set; } = new RgbColor(230, 237, 255);
     public bool FillLightEnabled      { get; set; } = true;
 
     public double RimLightIntensity   { get; set; } = LightingPresets.DefaultLayout.RimIntensity;
     public double RimLightAzimuth     { get; set; } = LightingPresets.DefaultLayout.RimAzimuth;
     public double RimLightElevation   { get; set; } = LightingPresets.DefaultLayout.RimElevation;
-    public MediaColor RimLightColor   { get; set; } = MediaColor.FromRgb(255, 243, 217);
+    public RgbColor RimLightColor     { get; set; } = new RgbColor(255, 243, 217);
     public bool RimLightEnabled       { get; set; } = true;
 
     /// <summary>Master toggle for the per-light control UI and the 3D arrow gizmos.
@@ -1225,9 +1229,9 @@ public partial class VM_CharacterViewer : ViewerVm
         {
             if (scheme == null) return;
             _generalSettings.CharacterViewerLightingColorScheme = scheme.Name;
-            KeyLightColor = MediaFromVec3(scheme.KeyColor);
-            FillLightColor = MediaFromVec3(scheme.FillColor);
-            RimLightColor = MediaFromVec3(scheme.RimColor);
+            KeyLightColor = RgbColor.FromVector3(scheme.KeyColor);
+            FillLightColor = RgbColor.FromVector3(scheme.FillColor);
+            RimLightColor = RgbColor.FromVector3(scheme.RimColor);
             PushAllLightsToRenderer();
         }).DisposeWith(_disposables);
 
@@ -1412,7 +1416,7 @@ public partial class VM_CharacterViewer : ViewerVm
         this.WhenAnyValue(x => x.BloomIntensity).Skip(1).Subscribe(v =>
             PersistViewerSetting(() => _generalSettings.CharacterViewerBloomIntensity, x => _generalSettings.CharacterViewerBloomIntensity = x, v)).DisposeWith(_disposables);
 
-        // BackgroundColor (System.Windows.Media.Color, 0..255 channels) ->
+        // BackgroundColor (RgbColor, 0..255 channels) ->
         // Renderer.ClearColor (Vector3, 0..1 floats). Without this wire the
         // renderer keeps its default DimGray ClearColor for the whole session
         // regardless of host edits, and even hosts that set GL.ClearColor on
@@ -1467,6 +1471,11 @@ public partial class VM_CharacterViewer : ViewerVm
         DeleteSelectedColorSchemeCommand = new RelayCommand(
             canExecute: _ => SelectedLightingColorScheme != null && !SelectedLightingColorScheme.IsBuiltIn,
             execute: _ => DeleteSelectedColorScheme());
+
+        this.WhenAnyValue(x => x.SelectedLightingLayout).Subscribe(_ =>
+            ((RelayCommand)DeleteSelectedLayoutCommand).RaiseCanExecuteChanged()).DisposeWith(_disposables);
+        this.WhenAnyValue(x => x.SelectedLightingColorScheme).Subscribe(_ =>
+            ((RelayCommand)DeleteSelectedColorSchemeCommand).RaiseCanExecuteChanged()).DisposeWith(_disposables);
     }
 
     /// <summary>Normalizes the per-light fields from a layout+scheme, suppressing
@@ -1481,17 +1490,17 @@ public partial class VM_CharacterViewer : ViewerVm
             KeyLightIntensity  = layout.KeyIntensity;
             KeyLightAzimuth    = layout.KeyAzimuth;
             KeyLightElevation  = layout.KeyElevation;
-            KeyLightColor      = MediaFromVec3(colors.KeyColor);
+            KeyLightColor      = RgbColor.FromVector3(colors.KeyColor);
 
             FillLightIntensity = layout.FillIntensity;
             FillLightAzimuth   = layout.FillAzimuth;
             FillLightElevation = layout.FillElevation;
-            FillLightColor     = MediaFromVec3(colors.FillColor);
+            FillLightColor     = RgbColor.FromVector3(colors.FillColor);
 
             RimLightIntensity  = layout.RimIntensity;
             RimLightAzimuth    = layout.RimAzimuth;
             RimLightElevation  = layout.RimElevation;
-            RimLightColor      = MediaFromVec3(colors.RimColor);
+            RimLightColor      = RgbColor.FromVector3(colors.RimColor);
         }
         finally
         {
@@ -1510,9 +1519,9 @@ public partial class VM_CharacterViewer : ViewerVm
         var rimI = Math.Clamp(RimLightIntensity, 0, IntensityMax) / 100.0;
 
         Renderer.SetAmbientIntensity((float)amb);
-        Renderer.SetKeyLight ((float)KeyLightAzimuth,  (float)KeyLightElevation,  (float)keyI,  Vec3FromMedia(KeyLightColor));
-        Renderer.SetFillLight((float)FillLightAzimuth, (float)FillLightElevation, (float)fillI, Vec3FromMedia(FillLightColor));
-        Renderer.SetRimLight ((float)RimLightAzimuth,  (float)RimLightElevation,  (float)rimI,  Vec3FromMedia(RimLightColor));
+        Renderer.SetKeyLight ((float)KeyLightAzimuth,  (float)KeyLightElevation,  (float)keyI,  KeyLightColor.ToVector3());
+        Renderer.SetFillLight((float)FillLightAzimuth, (float)FillLightElevation, (float)fillI, FillLightColor.ToVector3());
+        Renderer.SetRimLight ((float)RimLightAzimuth,  (float)RimLightElevation,  (float)rimI,  RimLightColor.ToVector3());
 
         Renderer.Lights[1].Type = KeyLightEnabled  ? 2 : 0;
         Renderer.Lights[2].Type = FillLightEnabled ? 2 : 0;
@@ -1523,7 +1532,7 @@ public partial class VM_CharacterViewer : ViewerVm
 
     private void SaveCurrentAsLayoutPreset()
     {
-        string? name = PromptForName("Save Lighting Layout",
+        string? name = _dialogs.PromptForName("Save Lighting Layout",
             "Enter a name for this lighting layout preset:",
             SelectedLightingLayout?.Name ?? "My Layout");
         if (string.IsNullOrWhiteSpace(name)) return;
@@ -1534,11 +1543,8 @@ public partial class VM_CharacterViewer : ViewerVm
         {
             if (string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                System.Windows.MessageBox.Show(
-                    $"'{name}' is a built-in preset name. Please choose a different name.",
-                    "Name in use",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Information);
+                _dialogs.ShowInfo("Name in use",
+                    $"'{name}' is a built-in preset name. Please choose a different name.");
                 return;
             }
         }
@@ -1546,11 +1552,8 @@ public partial class VM_CharacterViewer : ViewerVm
         var existing = _generalSettings.UserLightingLayouts.FirstOrDefault(l =>
             string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase));
         if (existing != null &&
-            System.Windows.MessageBox.Show(
-                $"A user preset named '{name}' already exists. Overwrite it?",
-                "Overwrite preset?",
-                System.Windows.MessageBoxButton.YesNo,
-                System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+            !_dialogs.Confirm("Overwrite preset?",
+                $"A user preset named '{name}' already exists. Overwrite it?"))
         {
             return;
         }
@@ -1571,7 +1574,7 @@ public partial class VM_CharacterViewer : ViewerVm
 
     private void SaveCurrentAsColorScheme()
     {
-        string? name = PromptForName("Save Color Scheme",
+        string? name = _dialogs.PromptForName("Save Color Scheme",
             "Enter a name for this color scheme preset:",
             SelectedLightingColorScheme?.Name ?? "My Colors");
         if (string.IsNullOrWhiteSpace(name)) return;
@@ -1580,11 +1583,8 @@ public partial class VM_CharacterViewer : ViewerVm
         {
             if (string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                System.Windows.MessageBox.Show(
-                    $"'{name}' is a built-in preset name. Please choose a different name.",
-                    "Name in use",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Information);
+                _dialogs.ShowInfo("Name in use",
+                    $"'{name}' is a built-in preset name. Please choose a different name.");
                 return;
             }
         }
@@ -1592,11 +1592,8 @@ public partial class VM_CharacterViewer : ViewerVm
         var existing = _generalSettings.UserLightingColorSchemes.FirstOrDefault(c =>
             string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
         if (existing != null &&
-            System.Windows.MessageBox.Show(
-                $"A user color scheme named '{name}' already exists. Overwrite it?",
-                "Overwrite preset?",
-                System.Windows.MessageBoxButton.YesNo,
-                System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+            !_dialogs.Confirm("Overwrite preset?",
+                $"A user color scheme named '{name}' already exists. Overwrite it?"))
         {
             return;
         }
@@ -1605,9 +1602,9 @@ public partial class VM_CharacterViewer : ViewerVm
         var scheme = new LightingColorScheme
         {
             Name = name, IsBuiltIn = false,
-            KeyColor = Vec3FromMedia(KeyLightColor),
-            FillColor = Vec3FromMedia(FillLightColor),
-            RimColor = Vec3FromMedia(RimLightColor),
+            KeyColor = KeyLightColor.ToVector3(),
+            FillColor = FillLightColor.ToVector3(),
+            RimColor = RimLightColor.ToVector3(),
         };
         _generalSettings.UserLightingColorSchemes.Add(scheme);
         RebuildColorSchemeList();
@@ -1618,11 +1615,8 @@ public partial class VM_CharacterViewer : ViewerVm
     {
         var sel = SelectedLightingLayout;
         if (sel == null || sel.IsBuiltIn) return;
-        if (System.Windows.MessageBox.Show(
-                $"Delete the user lighting layout '{sel.Name}'?",
-                "Delete preset?",
-                System.Windows.MessageBoxButton.YesNo,
-                System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm("Delete preset?",
+                $"Delete the user lighting layout '{sel.Name}'?")) return;
 
         _generalSettings.UserLightingLayouts.Remove(sel);
         RebuildLayoutList();
@@ -1633,11 +1627,8 @@ public partial class VM_CharacterViewer : ViewerVm
     {
         var sel = SelectedLightingColorScheme;
         if (sel == null || sel.IsBuiltIn) return;
-        if (System.Windows.MessageBox.Show(
-                $"Delete the user color scheme '{sel.Name}'?",
-                "Delete preset?",
-                System.Windows.MessageBoxButton.YesNo,
-                System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm("Delete preset?",
+                $"Delete the user color scheme '{sel.Name}'?")) return;
 
         _generalSettings.UserLightingColorSchemes.Remove(sel);
         RebuildColorSchemeList();
@@ -1657,92 +1648,6 @@ public partial class VM_CharacterViewer : ViewerVm
         schemes.AddRange(_generalSettings.UserLightingColorSchemes);
         LightingColorSchemes = schemes;
     }
-
-    private static string? PromptForName(string title, string message, string defaultValue)
-    {
-        // Save/delete-preset commands route here from the WPF toolbar buttons,
-        // so they always run with Application.Current set. Offscreen renderers
-        // never trigger this path; the null guard makes that explicit and
-        // keeps the method offscreen-safe in case a future host wires the
-        // commands somewhere unusual.
-        if (System.Windows.Application.Current?.Dispatcher == null) return null;
-
-        string? result = null;
-        Application.Current.Dispatcher.Invoke(() =>
-        {
-            var window = new Window
-            {
-                Title = title,
-                Width = 380,
-                Height = 170,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = Application.Current.MainWindow,
-                ResizeMode = ResizeMode.NoResize,
-                Background = System.Windows.Media.Brushes.DimGray,
-            };
-
-            var grid = new System.Windows.Controls.Grid { Margin = new Thickness(10) };
-            grid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = GridLength.Auto });
-
-            var label = new System.Windows.Controls.TextBlock
-            {
-                Text = message,
-                Foreground = System.Windows.Media.Brushes.White,
-                Margin = new Thickness(0, 0, 0, 6),
-                TextWrapping = TextWrapping.Wrap,
-            };
-            System.Windows.Controls.Grid.SetRow(label, 0);
-            grid.Children.Add(label);
-
-            var textBox = new System.Windows.Controls.TextBox
-            {
-                Text = defaultValue,
-                Margin = new Thickness(0, 0, 0, 12),
-                FontSize = 13,
-            };
-            textBox.SelectAll();
-            textBox.Focus();
-            System.Windows.Controls.Grid.SetRow(textBox, 1);
-            grid.Children.Add(textBox);
-
-            var buttonPanel = new System.Windows.Controls.StackPanel
-            {
-                Orientation = System.Windows.Controls.Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-            };
-            var okButton = new System.Windows.Controls.Button
-            {
-                Content = "OK", Width = 70, Margin = new Thickness(0, 0, 6, 0), IsDefault = true,
-            };
-            var cancelButton = new System.Windows.Controls.Button
-            {
-                Content = "Cancel", Width = 70, IsCancel = true,
-            };
-            okButton.Click += (_, _) => { result = textBox.Text; window.Close(); };
-            cancelButton.Click += (_, _) => { result = null; window.Close(); };
-            buttonPanel.Children.Add(okButton);
-            buttonPanel.Children.Add(cancelButton);
-            System.Windows.Controls.Grid.SetRow(buttonPanel, 3);
-            grid.Children.Add(buttonPanel);
-
-            window.Content = grid;
-            window.Loaded += (_, _) => textBox.Focus();
-            window.ShowDialog();
-        });
-        return string.IsNullOrWhiteSpace(result) ? null : result;
-    }
-
-    private static MediaColor MediaFromVec3(OpenTK.Mathematics.Vector3 v) =>
-        MediaColor.FromRgb(
-            (byte)Math.Clamp((int)Math.Round(v.X * 255f), 0, 255),
-            (byte)Math.Clamp((int)Math.Round(v.Y * 255f), 0, 255),
-            (byte)Math.Clamp((int)Math.Round(v.Z * 255f), 0, 255));
-
-    private static OpenTK.Mathematics.Vector3 Vec3FromMedia(MediaColor c) =>
-        new(c.R / 255f, c.G / 255f, c.B / 255f);
 
     public void LogLightingSettings()
     {

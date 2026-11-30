@@ -13,6 +13,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <cvrv:IntEqualsToVisibilityConverter x:Key="IntEqVis"/>
+        <cvrv:RgbColorToMediaColorConverter x:Key="RgbToMedia"/>
 
         <!-- Implicit dark style for the per-light intensity spinners, mirroring the
              UC_CharacterViewerRenderPanel pattern. Host application themes may ship implicit Xceed
@@ -160,7 +161,7 @@
 
                     <TextBlock Text="Color:" Foreground="#FFAAAAAA" FontSize="11"
                                VerticalAlignment="Center" Margin="10,0,4,0"/>
-                    <xctk:ColorPicker Width="110" SelectedColor="{Binding KeyLightColor}"
+                    <xctk:ColorPicker Width="110" SelectedColor="{Binding KeyLightColor, Converter={StaticResource RgbToMedia}}"
                                       VerticalAlignment="Center" UsingAlphaChannel="False"
                                       ColorMode="ColorCanvas"/>
                 </WrapPanel>
@@ -197,7 +198,7 @@
 
                     <TextBlock Text="Color:" Foreground="#FFAAAAAA" FontSize="11"
                                VerticalAlignment="Center" Margin="10,0,4,0"/>
-                    <xctk:ColorPicker Width="110" SelectedColor="{Binding FillLightColor}"
+                    <xctk:ColorPicker Width="110" SelectedColor="{Binding FillLightColor, Converter={StaticResource RgbToMedia}}"
                                       VerticalAlignment="Center" UsingAlphaChannel="False"
                                       ColorMode="ColorCanvas"/>
                 </WrapPanel>
@@ -234,7 +235,7 @@
 
                     <TextBlock Text="Color:" Foreground="#FFAAAAAA" FontSize="11"
                                VerticalAlignment="Center" Margin="10,0,4,0"/>
-                    <xctk:ColorPicker Width="110" SelectedColor="{Binding RimLightColor}"
+                    <xctk:ColorPicker Width="110" SelectedColor="{Binding RimLightColor, Converter={StaticResource RgbToMedia}}"
                                       VerticalAlignment="Center" UsingAlphaChannel="False"
                                       ColorMode="ColorCanvas"/>
                 </WrapPanel>
