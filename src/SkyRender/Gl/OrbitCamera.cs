@@ -226,6 +226,8 @@ public class OrbitCamera
         }
     }
 
+    public void OnMouseWheelNotches(float notches) => OnMouseWheel(notches * 120f);
+
     public void OnMouseWheel(float delta)
     {
         // WPF sends delta in units of 120 per notch; normalize to ~0.1 per notch

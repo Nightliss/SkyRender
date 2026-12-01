@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
+using Avalonia.Threading;
 using OpenTK;
 using OpenTK.Graphics.OpenGL4;
 using SkyRender.Viewing;
@@ -31,6 +32,8 @@ public class SkyRenderGlView : OpenGlControlBase
     private double _lastStart = -1;
     private long _frame;
     private bool _ready;
+    private bool _failed;
+    private DispatcherTimer? _watchdog;
 
     public SkyRenderGlView()
     {
@@ -43,13 +46,67 @@ public class SkyRenderGlView : OpenGlControlBase
         base.OnAttachedToVisualTree(e);
         _attached = true;
         _camera.ViewChanged += Invalidate;
+        ArmWatchdog();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
         _camera.ViewChanged -= Invalidate;
+        DisarmWatchdog();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty || change.Property == IsVisibleProperty) ArmWatchdog();
+    }
+
+    /// <summary>How long a visible, sized view may wait for Avalonia to create its GL context before it reports <see cref="InitError"/>; Avalonia itself only logs a failed context creation. Zero disables the check.</summary>
+    public TimeSpan InitTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    private void ArmWatchdog()
+    {
+        if (!_attached || _ready || _failed || InitTimeout <= TimeSpan.Zero) return;
+        if (!IsEffectivelyVisible || Bounds.Width < 1 || Bounds.Height < 1)
+        {
+            DisarmWatchdog();
+            return;
+        }
+        if (_watchdog is not null) return;
+        _watchdog = new DispatcherTimer { Interval = InitTimeout };
+        _watchdog.Tick += (_, _) =>
+        {
+            DisarmWatchdog();
+            if (!_ready && !_failed && IsEffectivelyVisible) Fail("OpenGL context was not created.");
+        };
+        _watchdog.Start();
+        PeerInitialized += RestartWatchdog;
+    }
+
+    private static event Action? PeerInitialized;
+
+    private void RestartWatchdog()
+    {
+        _watchdog?.Stop();
+        _watchdog?.Start();
+    }
+
+    private void DisarmWatchdog()
+    {
+        _watchdog?.Stop();
+        _watchdog = null;
+        PeerInitialized -= RestartWatchdog;
+    }
+
+    private void Fail(string message)
+    {
+        if (_failed) return;
+        _failed = true;
+        InitError = message;
+        DisarmWatchdog();
+        GlFailed?.Invoke(message);
     }
 
     /// <summary>The camera the built-in controls move.</summary>
@@ -77,10 +134,16 @@ public class SkyRenderGlView : OpenGlControlBase
     /// <summary>Set when the context cannot run SkyRender's shaders (needs desktop GL 3.3 core).</summary>
     public string? InitError { get; private set; }
 
+    /// <summary>True between a successful <see cref="GlReady"/> and the context going away.</summary>
+    public bool IsGlReady => _ready;
+
     /// <summary>The context's GL_VERSION string, once initialised.</summary>
     public string? GlVersionString { get; private set; }
 
     public event Action? GlReady;
+
+    /// <summary>Raised once with <see cref="InitError"/> when the context cannot be set up: unsupported version, a <see cref="GlReady"/> handler that threw, or no context within <see cref="InitTimeout"/>.</summary>
+    public event Action<string>? GlFailed;
     public event Action<ViewFrame>? RenderFrame;
 
     public event Action? GlClosing;
@@ -91,30 +154,33 @@ public class SkyRenderGlView : OpenGlControlBase
     protected override void OnOpenGlInit(GlInterface gl)
     {
         base.OnOpenGlInit(gl);
-        lock (BindingsLock)
-        {
-            if (!_bindingsLoaded)
-            {
-                GL.LoadBindings(new Bindings(gl));
-                _bindingsLoaded = true;
-            }
-        }
-        GlVersionString = GL.GetString(StringName.Version);
-        int major = GL.GetInteger(GetPName.MajorVersion), minor = GL.GetInteger(GetPName.MinorVersion);
-        if (GlVersionString is null || GlVersionString.Contains("OpenGL ES", StringComparison.Ordinal) || major < 3 || (major == 3 && minor < 3))
-        {
-            InitError = $"SkyRender needs desktop OpenGL 3.3 core; got '{GlVersionString}'.";
-            return;
-        }
-        InitError = null;
+        _failed = false;
         try
         {
+            lock (BindingsLock)
+            {
+                if (!_bindingsLoaded)
+                {
+                    GL.LoadBindings(new Bindings(gl));
+                    _bindingsLoaded = true;
+                }
+            }
+            GlVersionString = GL.GetString(StringName.Version);
+            int major = GL.GetInteger(GetPName.MajorVersion), minor = GL.GetInteger(GetPName.MinorVersion);
+            if (GlVersionString is null || GlVersionString.Contains("OpenGL ES", StringComparison.Ordinal) || major < 3 || (major == 3 && minor < 3))
+            {
+                Fail($"SkyRender needs desktop OpenGL 3.3 core; got '{GlVersionString}'.");
+                return;
+            }
+            InitError = null;
+            DisarmWatchdog();
             GlReady?.Invoke();
             _ready = true;
+            PeerInitialized?.Invoke();
         }
         catch (Exception ex)
         {
-            InitError = ex.ToString();
+            Fail(ex.Message);
         }
     }
 
@@ -130,7 +196,7 @@ public class SkyRenderGlView : OpenGlControlBase
 
     protected override void OnOpenGlRender(GlInterface gl, int fb)
     {
-        if (!_ready) return;
+        if (!_ready || _failed) return;
         double t0 = _clock.Elapsed.TotalMilliseconds;
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
         int w = Math.Max(1, (int)(Bounds.Width * scale)), h = Math.Max(1, (int)(Bounds.Height * scale));
@@ -140,7 +206,15 @@ public class SkyRenderGlView : OpenGlControlBase
         GL.Viewport(0, 0, w, h);
         var frame = new ViewFrame(w, h, _lastStart < 0 ? 0 : (t0 - _lastStart) / 1000.0, _frame++);
         _lastStart = t0;
-        RenderFrame?.Invoke(frame);
+        try
+        {
+            RenderFrame?.Invoke(frame);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("SkyRenderGlView: frame skipped: " + ex);
+            return;
+        }
 
         if (Continuous || Controls.IsFlying) RequestNextFrameRendering();
     }

@@ -1,0 +1,122 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sr="using:SkyRender.Character"
+             xmlns:srl="using:SkyRender"
+             xmlns:c="using:SkyRender.Avalonia.Character"
+             x:Class="SkyRender.Avalonia.Character.LightingPanel"
+             x:DataType="sr:VM_CharacterViewer">
+    <UserControl.Resources>
+        <c:IntEqualsConverter x:Key="IntEquals"/>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <StyleInclude Source="avares://SkyRender.Avalonia/Character/PanelStyles.axaml"/>
+    </UserControl.Styles>
+    <StackPanel Orientation="Vertical">
+        <Border Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}" Padding="6,3">
+            <WrapPanel Orientation="Horizontal">
+                <TextBlock Text="Light Layout:" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontSize="11"
+                           VerticalAlignment="Center" Margin="0,0,5,0"/>
+                <ComboBox Width="160" FontSize="11" VerticalAlignment="Center"
+                          ItemsSource="{Binding LightingLayouts}"
+                          SelectedItem="{Binding SelectedLightingLayout}"
+                          ToolTip.Tip="Position + intensity of the ambient + key/fill/rim directional lights.">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="{x:Type srl:LightingLayout}">
+                            <TextBlock Text="{Binding Name}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="Save…" FontSize="10" Margin="4,0,0,0" Padding="6,1"
+                        VerticalAlignment="Center"
+                        Command="{Binding SaveLayoutPresetCommand}"
+                        ToolTip.Tip="Save the current ambient + key/fill/rim positions and intensities as a user layout preset."/>
+                <Button Content="Delete" FontSize="10" Margin="2,0,0,0" Padding="6,1"
+                        VerticalAlignment="Center"
+                        Command="{Binding DeleteSelectedLayoutCommand}"
+                        ToolTip.Tip="Delete the selected user layout preset. Built-in presets can't be deleted."/>
+                <TextBlock Text="Color Scheme:" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontSize="11"
+                           VerticalAlignment="Center" Margin="10,0,5,0"/>
+                <ComboBox Width="140" FontSize="11" VerticalAlignment="Center"
+                          ItemsSource="{Binding LightingColorSchemes}"
+                          SelectedItem="{Binding SelectedLightingColorScheme}"
+                          ToolTip.Tip="Color temperature of the key/fill/rim lights. Combines independently with the selected layout.">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="{x:Type srl:LightingColorScheme}">
+                            <TextBlock Text="{Binding Name}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="Save…" FontSize="10" Margin="4,0,0,0" Padding="6,1"
+                        VerticalAlignment="Center"
+                        Command="{Binding SaveColorSchemePresetCommand}"
+                        ToolTip.Tip="Save the current Key/Fill/Rim hues as a user color scheme preset."/>
+                <Button Content="Delete" FontSize="10" Margin="2,0,0,0" Padding="6,1"
+                        VerticalAlignment="Center"
+                        Command="{Binding DeleteSelectedColorSchemeCommand}"
+                        ToolTip.Tip="Delete the selected user color scheme preset. Built-in presets can't be deleted."/>
+                <TextBlock Text="Ambient:" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontSize="11"
+                           VerticalAlignment="Center" Margin="15,0,4,0"/>
+                <Slider Width="80" Minimum="0" Maximum="100"
+                        Value="{Binding AmbientIntensity}" VerticalAlignment="Center"
+                        SmallChange="1" LargeChange="10"/>
+                <TextBlock Text="{Binding AmbientIntensity, StringFormat={}{0:F0}%}"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" FontSize="10" VerticalAlignment="Center"
+                           Width="30" Margin="2,0,0,0"/>
+                <TextBlock Text="FOV:" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontSize="11"
+                           VerticalAlignment="Center" Margin="15,0,4,0"
+                           ToolTip.Tip="Camera vertical field of view. Lower values flatten perspective (good for portraits); higher values widen it (more gameplay-like)."/>
+                <Slider Width="80" Minimum="10" Maximum="90"
+                        Value="{Binding FieldOfView}" VerticalAlignment="Center"
+                        SmallChange="1" LargeChange="5"
+                        ToolTip.Tip="Camera vertical field of view. Lower values flatten perspective (good for portraits); higher values widen it (more gameplay-like)."/>
+                <TextBlock Text="{Binding FieldOfView, StringFormat={}{0:F0}°}"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" FontSize="10" VerticalAlignment="Center"
+                           Width="30" Margin="2,0,0,0"/>
+                <CheckBox Content="Key" FontSize="11" Foreground="#FFE6D94A"
+                          Margin="15,0,0,0" VerticalAlignment="Center"
+                          IsChecked="{Binding KeyLightEnabled}"
+                          ToolTip.Tip="Enable/disable the Key directional light."/>
+                <CheckBox Content="Fill" FontSize="11" Foreground="#FF4ADCE6"
+                          Margin="6,0,0,0" VerticalAlignment="Center"
+                          IsChecked="{Binding FillLightEnabled}"
+                          ToolTip.Tip="Enable/disable the Fill directional light."/>
+                <CheckBox Content="Rim" FontSize="11" Foreground="#FFE64AD9"
+                          Margin="6,0,0,0" VerticalAlignment="Center"
+                          IsChecked="{Binding RimLightEnabled}"
+                          ToolTip.Tip="Enable/disable the Rim directional light."/>
+                <CheckBox Content="Show Lights" FontSize="11" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                          Margin="15,0,0,0" VerticalAlignment="Center"
+                          IsChecked="{Binding ShowLightControls}"
+                          ToolTip.Tip="Draws 3D arrow gizmos for each directional light. Click an arrow in the viewport to open its per-light editor (azimuth, elevation, intensity, hue)."/>
+            </WrapPanel>
+        </Border>
+        <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Padding="6,3"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0"
+                IsVisible="{Binding ShowLightControls}">
+            <Grid>
+                <TextBlock Text="Click a light arrow in the viewport to edit its position, intensity, and hue."
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" FontSize="11" FontStyle="Italic"
+                           VerticalAlignment="Center" HorizontalAlignment="Left"
+                           IsVisible="{Binding SelectedLightIndex, Converter={StaticResource IntEquals}, ConverterParameter=0}"/>
+                <c:LightEditor Title="Key Light" Accent="#FFE6D94A" IntensityTip="Key light brightness. 100 = 1.0 multiplier; above 100 over-drives the light."
+                               Intensity="{Binding KeyLightIntensity}"
+                               Azimuth="{Binding KeyLightAzimuth}"
+                               Elevation="{Binding KeyLightElevation}"
+                               LightColor="{Binding KeyLightColor}"
+                               IsVisible="{Binding SelectedLightIndex, Converter={StaticResource IntEquals}, ConverterParameter=1}"/>
+                <c:LightEditor Title="Fill Light" Accent="#FF4ADCE6" IntensityTip="Fill light brightness. 100 = 1.0 multiplier."
+                               Intensity="{Binding FillLightIntensity}"
+                               Azimuth="{Binding FillLightAzimuth}"
+                               Elevation="{Binding FillLightElevation}"
+                               LightColor="{Binding FillLightColor}"
+                               IsVisible="{Binding SelectedLightIndex, Converter={StaticResource IntEquals}, ConverterParameter=2}"/>
+                <c:LightEditor Title="Rim Light" Accent="#FFE64AD9" IntensityTip="Rim light brightness. 100 = 1.0 multiplier."
+                               Intensity="{Binding RimLightIntensity}"
+                               Azimuth="{Binding RimLightAzimuth}"
+                               Elevation="{Binding RimLightElevation}"
+                               LightColor="{Binding RimLightColor}"
+                               IsVisible="{Binding SelectedLightIndex, Converter={StaticResource IntEquals}, ConverterParameter=3}"/>
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -10,6 +10,7 @@
     <Product>SkyRender</Product>
     <Description>OpenGL renderer for Skyrim NIF scenes: NIF parsing, Bethesda materials and shaders, DDS textures, CPU skinning, offscreen PNG export.</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- The character tier forwards a few asset-cache internals (the DDS eligibility probe and the

@@ -1,0 +1,5 @@
+<Styles xmlns="https://github.com/avaloniaui">
+    <Style Selector="NumericUpDown">
+        <Setter Property="MinWidth" Value="0"/>
+    </Style>
+</Styles>

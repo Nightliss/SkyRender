@@ -10,6 +10,7 @@ using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
+using OpenTK.Windowing.GraphicsLibraryFramework;
 
 namespace SkyRender.Offscreen;
 
@@ -135,6 +136,7 @@ public sealed class GameWindowOffscreenRenderer : IOffscreenRenderer
             Profile = ContextProfile.Core,
             StartFocused = false,
         };
+        EnsureContextCanBeCreated(nws);
         _gw = new GameWindow(GameWindowSettings.Default, nws);
 
         // GameWindow's constructor binds the GL context to this thread.
@@ -159,6 +161,49 @@ public sealed class GameWindowOffscreenRenderer : IOffscreenRenderer
             Name = "SkyRender.OffscreenRender",
         };
         _renderThread.Start();
+    }
+
+    private static string? s_lastGlfwError;
+    private static readonly GLFWCallbacks.ErrorCallback RecordGlfwError =
+        (code, description) => s_lastGlfwError = code + ": " + description;
+
+    /// <summary>
+    /// OpenTK's default GLFW error callback throws from inside the native callback, which no
+    /// managed frame can catch and which ends the process. Record the error instead and probe
+    /// with a throwaway window so an unusable GL setup surfaces as an ordinary exception.
+    /// </summary>
+    private static readonly GLFWCallbacks.ErrorCallback ThrowGlfwError =
+        (code, description) => throw new GLFWException(code + ": " + description);
+
+    private static unsafe void EnsureContextCanBeCreated(NativeWindowSettings nws)
+    {
+        GLFWProvider.SetErrorCallback(RecordGlfwError);
+        try
+        {
+            GLFWProvider.EnsureInitialized();
+            GLFW.DefaultWindowHints();
+            GLFW.WindowHint(WindowHintBool.Visible, nws.StartVisible);
+            GLFW.WindowHint(WindowHintBool.Focused, nws.StartFocused);
+            GLFW.WindowHint(WindowHintInt.ContextVersionMajor, nws.APIVersion.Major);
+            GLFW.WindowHint(WindowHintInt.ContextVersionMinor, nws.APIVersion.Minor);
+            GLFW.WindowHint(WindowHintOpenGlProfile.OpenGlProfile, nws.Profile == ContextProfile.Core ? OpenGlProfile.Core : OpenGlProfile.Any);
+            Window* probe = GLFW.CreateWindow(nws.ClientSize.X, nws.ClientSize.Y, string.Empty, null, null);
+            if (probe == null)
+            {
+                throw new InvalidOperationException(
+                    $"Could not create an OpenGL {nws.APIVersion.Major}.{nws.APIVersion.Minor} core context for off-screen rendering: {s_lastGlfwError ?? "unknown GLFW error"}");
+            }
+
+            GLFW.DestroyWindow(probe);
+        }
+        catch (GLFWException ex)
+        {
+            throw new InvalidOperationException("Could not start GLFW for off-screen rendering: " + ex.Message, ex);
+        }
+        finally
+        {
+            GLFWProvider.SetErrorCallback(ThrowGlfwError);
+        }
     }
 
     public Task<byte[]> RenderToPngAsync(OffscreenRenderRequest request)
