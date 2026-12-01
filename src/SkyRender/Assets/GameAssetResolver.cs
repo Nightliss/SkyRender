@@ -834,6 +834,10 @@ public class GameAssetResolver
     /// </summary>
     public Func<string, bool> IsScopeLockedPath { get; init; } = DefaultIsScopeLockedPath;
 
+    /// <summary>Resolves a loose file under a root; hosts on case-sensitive file systems replace it with a case-insensitive lookup.</summary>
+    public Func<string, string, string?> LooseFileLocator { get; set; } =
+        (root, relative) => { string c = Path.Combine(root, relative); return File.Exists(c) ? c : null; };
+
     /// <summary>
     /// Resolves a game-relative path to a full disk path.
     /// Returns null if the asset cannot be found in loose files or any BSA.
@@ -925,8 +929,8 @@ public class GameAssetResolver
             {
                 var folder = additionalFolders[i];
                 if (string.IsNullOrEmpty(folder)) continue;
-                string candidate = Path.Combine(folder, normalized);
-                if (File.Exists(candidate))
+                string? candidate = LooseFileLocator(folder, normalized);
+                if (candidate != null)
                 {
                     LogVerbose("SkyRender: Resolved '" + relativeGamePath +
                         "' -> mod-folder loose file at '" + candidate + "'");
@@ -937,8 +941,8 @@ public class GameAssetResolver
         }
 
         // Vanilla loose file
-        string loosePath = Path.Combine(_dataFolder.DataFolderPath, normalized);
-        if (File.Exists(loosePath))
+        string? loosePath = LooseFileLocator(_dataFolder.DataFolderPath, normalized);
+        if (loosePath != null)
         {
             LogVerbose("SkyRender: Resolved '" + relativeGamePath + "' -> loose file at '" + loosePath + "'");
             var src = new AssetSource(AssetOriginKind.Loose, relativeGamePath, loosePath, loosePath, null, null);
@@ -1103,8 +1107,8 @@ public class GameAssetResolver
             var vanilla = scopes[0];
             if (!string.IsNullOrEmpty(vanilla.FolderPath))
             {
-                string candidate = Path.Combine(vanilla.FolderPath, normalized);
-                if (File.Exists(candidate))
+                string? candidate = LooseFileLocator(vanilla.FolderPath, normalized);
+                if (candidate != null)
                 {
                     LogVerbose("SkyRender: Resolved '" + relativeGamePath +
                         "' -> vanilla loose (override) at '" + candidate + "'");
@@ -1148,8 +1152,8 @@ public class GameAssetResolver
             }
             var folder = scopes[i].FolderPath;
             if (string.IsNullOrEmpty(folder)) continue;
-            string candidate = Path.Combine(folder, normalized);
-            if (File.Exists(candidate))
+            string? candidate = LooseFileLocator(folder, normalized);
+            if (candidate != null)
             {
                 LogVerbose("SkyRender: Resolved '" + relativeGamePath +
                     "' -> scoped loose file at '" + candidate + "'");
@@ -1260,8 +1264,8 @@ public class GameAssetResolver
     {
         var folder = scope.FolderPath;
         if (string.IsNullOrEmpty(folder)) return null;
-        string candidate = Path.Combine(folder, normalized);
-        if (!File.Exists(candidate)) return null;
+        string? candidate = LooseFileLocator(folder, normalized);
+        if (candidate == null) return null;
         LogVerbose("SkyRender: Resolved '" + relativeGamePath +
             "' -> " + tierTag + " loose file at '" + candidate + "'");
         return new AssetSource(AssetOriginKind.Loose, relativeGamePath,
